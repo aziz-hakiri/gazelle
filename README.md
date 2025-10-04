@@ -9,7 +9,7 @@
 </div>
 
 
-This is the official implementation for Gaze-LLE, a transformer approach for estimating gaze targets that leverages the power of pretrained visual foundation models. Gaze-LLE provides a streamlined gaze architecture that learns only a lightweight gaze decoder on top of a frozen, pretrained visual encoder (DINOv2). Gaze-LLE learns 1-2 orders of magnitude fewer parameters than prior works and doesn't require any extra input modalities like depth and pose!
+This is the official implementation for Gaze-LLE, a transformer approach for estimating gaze targets that leverages the power of pretrained visual foundation models. Gaze-LLE provides a streamlined gaze architecture that learns only a lightweight gaze decoder on top of a frozen, pretrained visual encoder (DINOv2 or DINOv3). Gaze-LLE learns 1-2 orders of magnitude fewer parameters than prior works and doesn't require any extra input modalities like depth and pose!
 
 <div style="text-align:center;">
     <img src="./assets/gazelle_arch.png" height="200"/>
@@ -39,8 +39,16 @@ We provide the following pretrained models for download.
 | ```gazelle_dinov2_vitb14_inout``` | DINOv2 ViT-B | ```dinov2_vitb14``` | Gazefollow -> VideoAttentionTarget | [Download](https://github.com/fkryan/gazelle/releases/download/v1.0.0/gazelle_dinov2_vitb14_inout.pt) |
 | ```gazelle_dinov2_vitl14_inout``` | DINOv2-ViT-L | ```dinov2_vitl14```  | GazeFollow -> VideoAttentionTarget | [Download](https://github.com/fkryan/gazelle/releases/download/v1.0.0/gazelle_dinov2_vitl14_inout.pt) |
 
+We also support DINOv3 backbones. Pretrained checkpoints for these models will be made available after training.
+| Name | Backbone type | Backbone name | Training data | Checkpoint |
+| ---- | ------------- | ------------- |-------------- | ---------- |
+| ```gazelle_dinov3_vitb16``` | DINOv3 ViT-B | ```facebook/dinov3-vitb16-pretrain-lvd1689m```| GazeFollow | Coming soon! |
+| ```gazelle_dinov3_vitl16``` | DINOv3 ViT-L | ```facebook/dinov3-vitl16-pretrain-lvd1689m``` | GazeFollow | Coming soon! |
+| ```gazelle_dinov3_vitb16_inout``` | DINOv3 ViT-B | ```facebook/dinov3-vitb16-pretrain-lvd1689m``` | Gazefollow -> VideoAttentionTarget | Coming soon! |
+| ```gazelle_dinov3_vitl16_inout``` | DINOv3 ViT-L | ```facebook/dinov3-vitl16-pretrain-lvd1689m```  | GazeFollow -> VideoAttentionTarget | Coming soon! |
 
-Note that our Gaze-LLE checkpoints contain only the gaze decoder weights - the DINOv2 backbone weights are downloaded from ```facebookresearch/dinov2``` on PyTorch Hub when the Gaze-LLE model is created in our code.
+
+Note that our Gaze-LLE checkpoints contain only the gaze decoder weights - the DINOv2 backbone weights are downloaded from ```facebookresearch/dinov2``` on PyTorch Hub, while the DINOv3 backbone weights are downloaded from the Hugging Face Hub.
 
 The GazeFollow-trained models output a spatial heatmap of gaze locations over the scene with values in range ```[0,1]```, where 1 represents the highest probability of the location being a gaze target. The models that are additionally finetuned on VideoAttentionTarget also predict a in/out of frame gaze score in range ```[0,1]``` where 1 represents the person's gaze target being in the frame.
 
@@ -48,10 +56,17 @@ The GazeFollow-trained models output a spatial heatmap of gaze locations over th
 
 The models are also available on PyTorch Hub for easy use without needing to install from source.
 ```
+# DINOv2 models
 model, transform = torch.hub.load('fkryan/gazelle', 'gazelle_dinov2_vitb14')
 model, transform = torch.hub.load('fkryan/gazelle', 'gazelle_dinov2_vitl14')
 model, transform = torch.hub.load('fkryan/gazelle', 'gazelle_dinov2_vitb14_inout')
 model, transform = torch.hub.load('fkryan/gazelle', 'gazelle_dinov2_vitl14_inout')
+
+# DINOv3 models
+model, transform = torch.hub.load('fkryan/gazelle', 'gazelle_dinov3_vitb16')
+model, transform = torch.hub.load('fkryan/gazelle', 'gazelle_dinov3_vitl16')
+model, transform = torch.hub.load('fkryan/gazelle', 'gazelle_dinov3_vitb16_inout')
+model, transform = torch.hub.load('fkryan/gazelle', 'gazelle_dinov3_vitl16_inout')
 ```
 
 
@@ -143,16 +158,32 @@ To train our ViT-B model on Gazefollow:
 ```
 python scripts/train_gazefollow.py
     --data_path /path/to/gazefollow/data_new \
-    --model_name gazelle_dinov2_vitb \
-    --exp_name train_gazelle_vitb_gazefollow
+    --model_name gazelle_dinov2_vitb14 \
+    --exp_name train_gazelle_vitb14_gazefollow
 ```
 
 To train our ViT-L model on Gazefollow:
 ```
 python scripts/train_gazefollow.py
     --data_path /path/to/gazefollow/data_new \
-    --model_name gazelle_dinov2_vitl \
-    --exp_name train_gazelle_vitl_gazefollow
+    --model_name gazelle_dinov2_vitl14 \
+    --exp_name train_gazelle_vitl14_gazefollow
+```
+
+To train our DINOv3 ViT-B model on Gazefollow:
+```
+python scripts/train_gazefollow.py
+    --data_path /path/to/gazefollow/data_new \
+    --model_name gazelle_dinov3_vitb16 \
+    --exp_name train_gazelle_vitb16_gazefollow
+```
+
+To train our DINOv3 ViT-L model on Gazefollow:
+```
+python scripts/train_gazefollow.py
+    --data_path /path/to/gazefollow/data_new \
+    --model_name gazelle_dinov3_vitl16 \
+    --exp_name train_gazelle_vitl16_gazefollow
 ```
 
 ### VideoAttentionTarget
@@ -162,18 +193,36 @@ To train our ViT-B model on VideoAttentionTarget:
 ```
 python scripts/train_vat.py
     --data_path /path/to/videoattentiontarget \
-    --model_name gazelle_dinov2_vitb_inout \
-    --init_ckpt /path/to/gazelle_dinov2_vitb_checkpoint.pt \
-    --exp_name train_gazelle_vitb_vat
+    --model_name gazelle_dinov2_vitb14_inout \
+    --init_ckpt /path/to/gazelle_dinov2_vitb14_checkpoint.pt \
+    --exp_name train_gazelle_vitb14_vat
 ```
 
 To train our ViT-L model on VideoAttentionTarget:
 ```
 python scripts/train_vat.py
     --data_path /path/to/videoattentiontarget \
-    --model_name gazelle_dinov2_vitl_inout \
-    --init_ckpt /path/to/gazelle_dinov2_vitl_checkpoint.pt \
-    --exp_name train_gazelle_vitl_vat
+    --model_name gazelle_dinov2_vitl14_inout \
+    --init_ckpt /path/to/gazelle_dinov2_vitl14_checkpoint.pt \
+    --exp_name train_gazelle_vitl14_vat
+```
+
+To train our DINOv3 ViT-B model on VideoAttentionTarget:
+```
+python scripts/train_vat.py
+    --data_path /path/to/videoattentiontarget \
+    --model_name gazelle_dinov3_vitb16_inout \
+    --init_ckpt /path/to/gazelle_dinov3_vitb16_checkpoint.pt \
+    --exp_name train_gazelle_vitb16_vat
+```
+
+To train our DINOv3 ViT-L model on VideoAttentionTarget:
+```
+python scripts/train_vat.py
+    --data_path /path/to/videoattentiontarget \
+    --model_name gazelle_dinov3_vitl16_inout \
+    --init_ckpt /path/to/gazelle_dinov3_vitl16_checkpoint.pt \
+    --exp_name train_gazelle_vitl16_vat
 ```
 
 
@@ -193,7 +242,7 @@ python scripts/train_vat.py
 
 ## References
 
-- Our models are built on top of pretrained DINOv2 models from PyTorch Hub ([GitHub repo](https://github.com/facebookresearch/dinov2)).
+- Our models are built on top of pretrained DINOv2 models from PyTorch Hub ([GitHub repo](https://github.com/facebookresearch/dinov2)) and DINOv3 models from Hugging Face ([GitHub repo](https://github.com/facebookresearch/dinov3)).
 
 - Our GazeFollow and VideoAttentionTarget preprocessing code is based on [Detecting Attended Targets in Video](https://github.com/ejcgt/attention-target-detection).
 

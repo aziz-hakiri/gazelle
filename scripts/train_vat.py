@@ -13,13 +13,14 @@ from gazelle.model import get_gazelle_model
 from gazelle.utils import vat_auc, vat_l2
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--model', type=str, default="gazelle_dinov2_vitb14_inout")
+parser.add_argument('--model_name', type=str, default="gazelle_dinov2_vitb14_inout", help="Name of model to train. See gazelle.model.get_gazelle_model for options.")
 parser.add_argument('--init_ckpt', type=str, default='./checkpoints/gazelle_dinov2_vitb14.pt', help='checkpoint for initialization (trained on GazeFollow)')
 parser.add_argument('--data_path', type=str, default='./data/videoattentiontarget')
 parser.add_argument('--frame_sample_every', type=int, default=6)
 parser.add_argument('--ckpt_save_dir', type=str, default='./experiments')
 parser.add_argument('--wandb_project', type=str, default='gazelle')
 parser.add_argument('--exp_name', type=str, default='train_vat')
+parser.add_argument('--no_wandb', action='store_true', help='Disable wandb logging')
 parser.add_argument('--log_iter', type=int, default=10, help='how often to log loss during training')
 parser.add_argument('--max_epochs', type=int, default=8)
 parser.add_argument('--batch_size', type=int, default=60)
@@ -31,18 +32,22 @@ args = parser.parse_args()
 
 
 def main():
-    wandb.init(
-        project=args.wandb_project,
-        name=args.exp_name,
-        config=vars(args)
-    )
+    if not args.no_wandb:
+        wandb.init(
+            project=args.wandb_project,
+            name=args.exp_name,
+            config=vars(args)
+        )
     exp_dir = os.path.join(args.ckpt_save_dir, args.exp_name, datetime.now().strftime("%Y-%m-%d_%H-%M-%S"))
     os.makedirs(exp_dir)
 
-    model, transform = get_gazelle_model(args.model)
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    print(f"Running on {device}")
+
+    model, transform = get_gazelle_model(args.model_name)
     print("Initializing from {}".format(args.init_ckpt))
-    model.load_gazelle_state_dict(torch.load(args.init_ckpt, weights_only=True)) # initializing from ckpt without inout head
-    model.cuda()
+    model.load_gazelle_state_dict(torch.load(args.init_ckpt, weights_only=True, map_location=device)) # initializing from ckpt without inout head
+    model.to(device)
 
     for param in model.backbone.parameters(): # freeze backbone
         param.requires_grad = False
@@ -69,23 +74,24 @@ def main():
             imgs, bboxes, gazex, gazey, inout, heights, widths, heatmaps = batch
 
             optimizer.zero_grad()
-            preds = model({"images": imgs.cuda(), "bboxes": [[bbox] for bbox in bboxes]})
+            preds = model({"images": imgs.to(device), "bboxes": [[bbox] for bbox in bboxes]})
             heatmap_preds = torch.stack(preds['heatmap']).squeeze(dim=1)
             inout_preds = torch.stack(preds['inout']).squeeze(dim=1)
 
             # compute heatmap loss only for in-frame gaze targets
-            heatmap_loss = heatmap_loss_fn(heatmap_preds[inout.bool()], heatmaps[inout.bool()].cuda())
-            inout_loss = inout_loss_fn(inout_preds, inout.float().cuda())
+            heatmap_loss = heatmap_loss_fn(heatmap_preds[inout.bool()], heatmaps[inout.bool()].to(device))
+            inout_loss = inout_loss_fn(inout_preds, inout.float().to(device))
             loss = heatmap_loss + args.inout_loss_lambda * inout_loss
             loss.backward()
             optimizer.step()
 
             if cur_iter % args.log_iter == 0:
-                wandb.log({
-                    "train/loss": loss.item(),
-                    "train/heatmap_loss": heatmap_loss.item(),
-                    "train/inout_loss": inout_loss.item()
-                })
+                if not args.no_wandb:
+                    wandb.log({
+                        "train/loss": loss.item(),
+                        "train/heatmap_loss": heatmap_loss.item(),
+                        "train/inout_loss": inout_loss.item()
+                    })
                 print("TRAIN EPOCH {}, iter {}/{}, loss={}".format(epoch, cur_iter, len(train_dl), round(loss.item(), 4)))
 
         ckpt_path = os.path.join(exp_dir, 'epoch_{}.pt'.format(epoch))
@@ -103,7 +109,7 @@ def main():
             imgs, bboxes, gazex, gazey, inout, heights, widths = batch
 
             with torch.no_grad():
-                preds = model({"images": imgs.cuda(), "bboxes": [[bbox] for bbox in bboxes]})
+                preds = model({"images": imgs.to(device), "bboxes": [[bbox] for bbox in bboxes]})
 
             heatmap_preds = torch.stack(preds['heatmap']).squeeze(dim=1)
             inout_preds = torch.stack(preds['inout']).squeeze(dim=1)
@@ -120,7 +126,8 @@ def main():
         epoch_auc = np.mean(aucs)
         epoch_inout_ap = average_precision_score(all_inout_gts, all_inout_preds)
 
-        wandb.log({"eval/auc": epoch_auc, "eval/l2": epoch_l2, "eval/inout_ap": epoch_inout_ap, "epoch": epoch})
+        if not args.no_wandb:
+            wandb.log({"eval/auc": epoch_auc, "eval/l2": epoch_l2, "eval/inout_ap": epoch_inout_ap, "epoch": epoch})
         print("EVAL EPOCH {}: AUC={}, L2={}, Inout AP={}".format(epoch, round(epoch_auc, 4), round(epoch_l2, 4), round(epoch_inout_ap, 4)))
 
 

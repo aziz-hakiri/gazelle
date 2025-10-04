@@ -12,11 +12,12 @@ from gazelle.model import get_gazelle_model
 from gazelle.utils import gazefollow_auc, gazefollow_l2
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--model', type=str, default="gazelle_dinov2_vitb14")
+parser.add_argument('--model_name', type=str, default="gazelle_dinov2_vitb14", help="Name of model to train. See gazelle.model.get_gazelle_model for options.")
 parser.add_argument('--data_path', type=str, default='./data/gazefollow')
 parser.add_argument('--ckpt_save_dir', type=str, default='./experiments')
 parser.add_argument('--wandb_project', type=str, default='gazelle')
 parser.add_argument('--exp_name', type=str, default='train_gazefollow')
+parser.add_argument('--no_wandb', action='store_true', help='Disable wandb logging')
 parser.add_argument('--log_iter', type=int, default=10, help='how often to log loss during training')
 parser.add_argument('--max_epochs', type=int, default=15)
 parser.add_argument('--batch_size', type=int, default=60)
@@ -26,16 +27,20 @@ args = parser.parse_args()
 
 
 def main():
-    wandb.init(
-        project=args.wandb_project,
-        name=args.exp_name,
-        config=vars(args)
-    )
+    if not args.no_wandb:
+        wandb.init(
+            project=args.wandb_project,
+            name=args.exp_name,
+            config=vars(args)
+        )
     exp_dir = os.path.join(args.ckpt_save_dir, args.exp_name, datetime.now().strftime("%Y-%m-%d_%H-%M-%S"))
     os.makedirs(exp_dir)
 
-    model, transform = get_gazelle_model(args.model)
-    model.cuda()
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    print(f"Running on {device}")
+
+    model, transform = get_gazelle_model(args.model_name)
+    model.to(device)
 
     for param in model.backbone.parameters(): # freeze backbone
         param.requires_grad = False
@@ -60,15 +65,16 @@ def main():
             imgs, bboxes, gazex, gazey, inout, heights, widths, heatmaps = batch
 
             optimizer.zero_grad()
-            preds = model({"images": imgs.cuda(), "bboxes": [[bbox] for bbox in bboxes]})
+            preds = model({"images": imgs.to(device), "bboxes": [[bbox] for bbox in bboxes]})
             heatmap_preds = torch.stack(preds['heatmap']).squeeze(dim=1)
 
-            loss = loss_fn(heatmap_preds, heatmaps.cuda())
+            loss = loss_fn(heatmap_preds, heatmaps.to(device))
             loss.backward()
             optimizer.step()
 
             if cur_iter % args.log_iter == 0:
-                wandb.log({"train/loss": loss.item()})
+                if not args.no_wandb:
+                    wandb.log({"train/loss": loss.item()})
                 print("TRAIN EPOCH {}, iter {}/{}, loss={}".format(epoch, cur_iter, len(train_dl), round(loss.item(), 4)))
 
         scheduler.step()
@@ -87,7 +93,7 @@ def main():
             imgs, bboxes, gazex, gazey, inout, heights, widths = batch
 
             with torch.no_grad():
-                preds = model({"images": imgs.cuda(), "bboxes": [[bbox] for bbox in bboxes]})
+                preds = model({"images": imgs.to(device), "bboxes": [[bbox] for bbox in bboxes]})
 
             heatmap_preds = torch.stack(preds['heatmap']).squeeze(dim=1)
             for i in range(heatmap_preds.shape[0]):
@@ -101,7 +107,8 @@ def main():
         epoch_min_l2 = np.mean(min_l2s)
         epoch_auc = np.mean(aucs)
 
-        wandb.log({"eval/auc": epoch_auc, "eval/min_l2": epoch_min_l2, "eval/avg_l2": epoch_avg_l2, "epoch": epoch})
+        if not args.no_wandb:
+            wandb.log({"eval/auc": epoch_auc, "eval/min_l2": epoch_min_l2, "eval/avg_l2": epoch_avg_l2, "epoch": epoch})
         print("EVAL EPOCH {}: AUC={}, Min L2={}, Avg L2={}".format(epoch, round(epoch_auc, 4), round(epoch_min_l2, 4), round(epoch_avg_l2, 4)))
 
         if epoch_min_l2 < best_min_l2:
