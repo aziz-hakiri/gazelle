@@ -18,6 +18,7 @@ parser.add_argument('--ckpt_save_dir', type=str, default='./experiments')
 parser.add_argument('--wandb_project', type=str, default='gazelle')
 parser.add_argument('--exp_name', type=str, default='train_gazefollow')
 parser.add_argument('--no_wandb', action='store_true', help='Disable wandb logging')
+parser.add_argument('--no_timestamp', action='store_true', help='Do not use timestamp in experiment directory')
 parser.add_argument('--log_iter', type=int, default=10, help='how often to log loss during training')
 parser.add_argument('--max_epochs', type=int, default=15)
 parser.add_argument('--batch_size', type=int, default=60)
@@ -33,8 +34,11 @@ def main():
             name=args.exp_name,
             config=vars(args)
         )
-    exp_dir = os.path.join(args.ckpt_save_dir, args.exp_name, datetime.now().strftime("%Y-%m-%d_%H-%M-%S"))
-    os.makedirs(exp_dir)
+    if args.no_timestamp:
+        exp_dir = os.path.join(args.ckpt_save_dir, args.exp_name)
+    else:
+        exp_dir = os.path.join(args.ckpt_save_dir, args.exp_name, datetime.now().strftime("%Y-%m-%d_%H-%M-%S"))
+    os.makedirs(exp_dir, exist_ok=True)
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"Running on {device}")

@@ -73,8 +73,8 @@ class DinoV3Backbone(Backbone):
         num_registers = self.model.config.num_register_tokens
         patch_embeddings = last_hidden_state[:, 1 + num_registers:, :]
 
-        b, _, c = patch_embeddings.shape
-        h, w = self.get_out_size((x.shape[2], x.shape[3]))
+        b, num_patches, c = patch_embeddings.shape
+        h = w = int(num_patches**0.5)
         # Reshape to (batch_size, height, width, channels) -> (batch_size, channels, height, width)
         patch_embeddings = patch_embeddings.reshape(b, h, w, c).permute(0, 3, 1, 2)
         return patch_embeddings

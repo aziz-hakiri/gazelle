@@ -47,7 +47,7 @@ def main():
     print("Running on {}".format(device))
 
     model, transform = get_gazelle_model(args.model_name)
-    model.load_gazelle_state_dict(torch.load(args.ckpt_path, weights_only=True))
+    model.load_gazelle_state_dict(torch.load(args.ckpt_path, weights_only=True, map_location=device))
     model.to(device)
     model.eval()
 

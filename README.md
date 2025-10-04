@@ -72,7 +72,9 @@ model, transform = torch.hub.load('fkryan/gazelle', 'gazelle_dinov3_vitl16_inout
 
 ## Usage
 ### Colab Demo Notebook
-Check out our [Demo Notebook](https://colab.research.google.com/drive/1TSoyFvNs1-au9kjOZN_fo5ebdzngSPDq?usp=sharing) on Google Colab for how to detect gaze for all people in an image.
+Check out our [DINOv2 Demo Notebook](https://colab.research.google.com/drive/1TSoyFvNs1-au9kjOZN_fo5ebdzngSPDq?usp=sharing) on Google Colab for how to detect gaze for all people in an image.
+
+We also have a [DINOv3 Demo Notebook](./notebooks/dinov3_demo.ipynb) to demonstrate how to use the DINOv3-based models.
 
 ### Gaze Prediction
 Gaze-LLE is set up for multi-person inference (e.g. for a single image, Gaze-LLE encodes the scene only once and then uses the features to predict the gaze of multiple people in the image). The input is a batch of image tensors and a list of bounding boxes for each image representing the heads of the people whose gaze we want to predict in each image. The bounding boxes are tuples of form ```(xmin, ymin, xmax, ymax)``` and are in ```[0,1]``` normalized image coordinates. Below we show how to perform inference for a single person in a single image.
@@ -159,7 +161,7 @@ To train our ViT-B model on Gazefollow:
 python scripts/train_gazefollow.py
     --data_path /path/to/gazefollow/data_new \
     --model_name gazelle_dinov2_vitb14 \
-    --exp_name train_gazelle_vitb14_gazefollow
+    --exp_name train_gazelle_dinov2_vitb14_gazefollow
 ```
 
 To train our ViT-L model on Gazefollow:
@@ -167,7 +169,7 @@ To train our ViT-L model on Gazefollow:
 python scripts/train_gazefollow.py
     --data_path /path/to/gazefollow/data_new \
     --model_name gazelle_dinov2_vitl14 \
-    --exp_name train_gazelle_vitl14_gazefollow
+    --exp_name train_gazelle_dinov2_vitl14_gazefollow
 ```
 
 To train our DINOv3 ViT-B model on Gazefollow:
@@ -175,7 +177,7 @@ To train our DINOv3 ViT-B model on Gazefollow:
 python scripts/train_gazefollow.py
     --data_path /path/to/gazefollow/data_new \
     --model_name gazelle_dinov3_vitb16 \
-    --exp_name train_gazelle_vitb16_gazefollow
+    --exp_name train_gazelle_dinov3_vitb16_gazefollow
 ```
 
 To train our DINOv3 ViT-L model on Gazefollow:
@@ -183,7 +185,7 @@ To train our DINOv3 ViT-L model on Gazefollow:
 python scripts/train_gazefollow.py
     --data_path /path/to/gazefollow/data_new \
     --model_name gazelle_dinov3_vitl16 \
-    --exp_name train_gazelle_vitl16_gazefollow
+    --exp_name train_gazelle_dinov3_vitl16_gazefollow
 ```
 
 ### VideoAttentionTarget
@@ -195,7 +197,7 @@ python scripts/train_vat.py
     --data_path /path/to/videoattentiontarget \
     --model_name gazelle_dinov2_vitb14_inout \
     --init_ckpt /path/to/gazelle_dinov2_vitb14_checkpoint.pt \
-    --exp_name train_gazelle_vitb14_vat
+    --exp_name train_gazelle_dinov2_vitb14_vat
 ```
 
 To train our ViT-L model on VideoAttentionTarget:
@@ -204,7 +206,7 @@ python scripts/train_vat.py
     --data_path /path/to/videoattentiontarget \
     --model_name gazelle_dinov2_vitl14_inout \
     --init_ckpt /path/to/gazelle_dinov2_vitl14_checkpoint.pt \
-    --exp_name train_gazelle_vitl14_vat
+    --exp_name train_gazelle_dinov2_vitl14_vat
 ```
 
 To train our DINOv3 ViT-B model on VideoAttentionTarget:
@@ -213,7 +215,7 @@ python scripts/train_vat.py
     --data_path /path/to/videoattentiontarget \
     --model_name gazelle_dinov3_vitb16_inout \
     --init_ckpt /path/to/gazelle_dinov3_vitb16_checkpoint.pt \
-    --exp_name train_gazelle_vitb16_vat
+    --exp_name train_gazelle_dinov3_vitb16_vat
 ```
 
 To train our DINOv3 ViT-L model on VideoAttentionTarget:
@@ -222,7 +224,7 @@ python scripts/train_vat.py
     --data_path /path/to/videoattentiontarget \
     --model_name gazelle_dinov3_vitl16_inout \
     --init_ckpt /path/to/gazelle_dinov3_vitl16_checkpoint.pt \
-    --exp_name train_gazelle_vitl16_vat
+    --exp_name train_gazelle_dinov3_vitl16_vat
 ```
 
 
